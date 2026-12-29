@@ -27,10 +27,16 @@ def summarize_class_ap(run):
     if not rows:
         raise ValueError('No evaluation partition')
     names = run['candidates']
+    if not names or len(set(names)) != len(names):
+        raise ValueError('Expected nonempty, unique candidate names')
+    if any(len(row[key]) != len(names) for row in rows
+           for key in ('ram_scores', 'clip_cosines')):
+        raise ValueError('Candidate and score alignment mismatch')
+    alpha = run.get('parameters', {}).get('alpha', 0.5)
     truth = np.asarray([[name in row['truth'] for name in names] for row in rows])
     vectors = {'ram': np.asarray([r['ram_scores'] for r in rows]),
                'clip': np.asarray([r['clip_cosines'] for r in rows]),
-               'fusion': np.asarray([fuse(r['ram_scores'], r['clip_cosines']) for r in rows])}
+               'fusion': np.asarray([fuse(r['ram_scores'], r['clip_cosines'], alpha=alpha) for r in rows])}
     report = {'scope': 'Exploratory class AP, not the preregistered primary F1 endpoint or full COCO-80 mAP',
               'images': len(rows), 'candidate_classes': len(names),
               'classes_with_positives': int((truth.sum(axis=0) > 0).sum()), 'methods': {},
